@@ -52,6 +52,7 @@
     const nT = Math.min(6, xs.length), passo = Math.max(1, Math.round((xs.length - 1) / (nT - 1 || 1)));
     xs.forEach((x, i) => {
       if (i % passo && i !== xs.length - 1) return;
+      if (i !== xs.length - 1 && X(xs[xs.length - 1]) - X(x) < 44) return; // não encavala no rótulo do último dia
       const tx = el("text", { x: X(x), y: H - 6, "text-anchor": i === 0 ? "start" : i === xs.length - 1 ? "end" : "middle" });
       tx.textContent = dataCurta(x); g.appendChild(tx);
     });
@@ -83,7 +84,7 @@
       dica(box, html, X(melhor) * r.width / W, Y(Math.max(...series.map(s => (s.pontos.find(p => p.x === melhor) || {}).y ?? e.lo))) * r.height / H);
     };
     const sair = () => { cruz.setAttribute("visibility", "hidden"); marcas.forEach(c => c.setAttribute("visibility", "hidden")); esconder(box); };
-    alvo.addEventListener("mousemove", mover); alvo.addEventListener("touchmove", mover, { passive: true });
+    alvo.addEventListener("mousemove", mover); alvo.addEventListener("touchstart", mover, { passive: true }); alvo.addEventListener("touchmove", mover, { passive: true });
     alvo.addEventListener("mouseleave", sair); alvo.addEventListener("touchend", sair);
     box.appendChild(svg);
   }
@@ -131,7 +132,7 @@
         `<div class="l"><span class="ponto" style="background:${baixo.cor}"></span>${baixo.nome}: ${num(baixo.valores[i])}</div><div class="l">Saldo: <b style="display:inline;margin:0">${s > 0 ? "+" : ""}${num(s)}</b></div>`,
         (m.l + bw * i + bw / 2) * r.width / W, Y(cima.valores[i] || 0) * r.height / H);
     };
-    alvo.addEventListener("mousemove", mover); alvo.addEventListener("touchmove", mover, { passive: true });
+    alvo.addEventListener("mousemove", mover); alvo.addEventListener("touchstart", mover, { passive: true }); alvo.addEventListener("touchmove", mover, { passive: true });
     alvo.addEventListener("mouseleave", () => esconder(box)); alvo.addEventListener("touchend", () => esconder(box));
     box.appendChild(svg);
   }

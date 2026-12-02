@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const app = $("#app");
   const { num, dataCurta } = Graf;
-  let D = null;
+  let D = null, doCache = false;
 
   // ------------------------------------------------------------------ utilidades
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -60,6 +60,7 @@
     }
     const r = await fetch("dados.enc.json", { cache: "no-store" });
     if (!r.ok) throw new Error("Sem dados publicados ainda.");
+    doCache = r.headers.get("X-Portal-Cache") === "1"; // o service worker marca a cópia guardada quando não há rede
     const pacote = await r.json();
     const guardada = pref.ler("chave", null);
     if (guardada && guardada.sal === pacote.sal) {
@@ -89,10 +90,29 @@
   }
 
   // ------------------------------------------------------------------ casca
+  const celular = () => window.matchMedia("(max-width: 759px)").matches;
+  const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICONES = {
+    "": ico('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>'),
+    quadro: ico('<rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="8" rx="1.5"/>'),
+    metricas: ico('<path d="M3 20h18"/><path d="M6 16v-5"/><path d="M11 16V6"/><path d="M16 16v-8"/><path d="M21 16v-3"/>'),
+    decisoes: ico('<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5l2 2 4-4"/>'),
+    mais: ico('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'),
+    lista: ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'),
+    docs: ico('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'),
+    dados: ico('<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>'),
+    baixar: ico('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>'),
+    sair: ico('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>'),
+  };
   const ABAS = [["", "Visão geral"], ["quadro", "Quadro"], ["lista", "Lista"], ["metricas", "Métricas"],
     ["decisoes", "Decisões"], ["docs", "Documentos"], ["dados", "Dados"]];
+  const BARRA = [["", "Início"], ["quadro", "Quadro"], ["metricas", "Métricas"], ["decisoes", "Decisões"], ["mais", "Mais"]];
   function casca(ativa, corpo) {
-    $("nav.abas").innerHTML = ABAS.map(([h, n]) => `<a href="#/${h}" ${h === ativa ? 'aria-current="page"' : ""}>${n}</a>`).join("");
+    const nDec = D.decisoes.filter(d => d.estado === "aguardando").length;
+    const selo = (h) => h === "decisoes" && nDec ? `<span class="selo" aria-label="${nDec} aguardando">${nDec}</span>` : "";
+    $("nav.abas").innerHTML = ABAS.map(([h, n]) => `<a href="#/${h}" ${h === ativa ? 'aria-current="page"' : ""}>${n}${selo(h)}</a>`).join("");
+    const naBarra = BARRA.some(([h]) => h === ativa) ? ativa : "mais";
+    $("nav.barra-inf").innerHTML = BARRA.map(([h, n]) => `<a href="#/${h}" ${h === naBarra ? 'aria-current="page"' : ""}>${ICONES[h]}<span>${n}</span>${selo(h)}</a>`).join("");
     app.innerHTML = corpo;
     window.scrollTo(0, 0);
   }
@@ -160,7 +180,7 @@
         ${tile(sem.views, "Views na semana")}
         ${tile(sem.pct_fora_da_base, "Views de fora da base", (v) => pct(v), (v) => num(v, 1) + " p.p.")}
       </div>
-      <div class="grade g3" style="margin-top:16px">
+      <div class="grade g3 mt">
         <div class="bloco"><div class="bloco-cab"><h2>Espera você</h2><a class="small muted" href="#/decisoes">decisões</a></div>
           ${aguardando.length || pedidos.length ? `<ul class="lista">
             ${aguardando.map(d => `<li><span class="marca-l">${d.id}</span><span class="small">${comLinks(d.proposta.split(". ")[0].slice(0, 160))}.</span></li>`).join("")}
@@ -173,12 +193,12 @@
           ${fila.length ? `<ul class="lista">${fila.map(c => `<li><span class="ponto" style="background:${corCol(c.coluna)};margin-top:6px"></span>
             <span class="small"><a href="#/card/${encodeURIComponent(c.id)}"><b>${esc(c.titulo)}</b></a><br><span class="muted">${esc(etapa(c.etapa).nome)}${proximoPasso(c) ? " · " + proximoPasso(c) : ""}</span></span></li>`).join("")}</ul>` : '<div class="vazio">Fila vazia.</div>'}</div>
       </div>
-      <div class="grade g2" style="margin-top:16px">
+      <div class="grade g2 mt">
         <div class="bloco"><div class="bloco-cab"><h2>Seguidores</h2><a class="small muted" href="#/metricas">métricas</a></div><div id="g-seg"></div></div>
         <div class="bloco"><div class="bloco-cab"><h2>Relatório do dia</h2><a class="small muted" href="#/doc/relatorio-${rel[0] ? rel[0].dia : ""}">${rel[0] ? dataCurta(rel[0].dia) : ""}</a></div>
           ${rel.length ? `<ul class="lista">${rel.map(r => `<li><span class="chip ${r.secao === "atencao" ? "alerta" : ""}">${r.secao === "atencao" ? "atenção" : "resumo"}</span><span class="small">${comLinks(r.texto)}</span></li>`).join("")}</ul>` : '<div class="vazio">Sem relatório.</div>'}</div>
       </div>
-      <div class="grade g2" style="margin-top:16px">
+      <div class="grade g2 mt">
         <div class="bloco"><h2>Stories de hoje e amanhã</h2>
           ${(P.story_hoje || []).length ? `<ul class="lista">${P.story_hoje.map(s => `<li><span class="chip">${esc(s.quando)}</span><span class="small"><b>${esc(s.tipo)}</b> · ${esc(s.telas)} telas<br>${comLinks(s.assunto)}${s.sticker ? `<br><span class="muted">Sticker: ${esc(s.sticker)}</span>` : ""}</span></li>`).join("")}</ul>` : '<div class="vazio">Sem Story na pauta para hoje.</div>'}</div>
         <div class="bloco"><div class="bloco-cab"><h2>Rotinas</h2><a class="small muted" href="#/dados">saúde dos dados</a></div>
@@ -209,8 +229,18 @@
     f.q = "";
     const desenhar = (soCorpo) => {
       const lista = filtrar(D.cards.filter(c => !c.arquivada || f.tudo), f);
-      const cols = D.colunas.filter(c => c.id !== "fora" || f.fora);
-      const corpo = `<div class="quadro">${cols.map(col => {
+      const todas = D.colunas.filter(c => c.id !== "fora" || f.fora);
+      // No celular, uma coluna por vez: o seletor mostra todas com a contagem.
+      const uma = celular();
+      const conta = (id) => lista.filter(c => c.coluna === id && (id !== "publicado" || f.tudo || !c.publicado_em || dias(c.publicado_em) >= -14)).length;
+      if (!todas.some(c => c.id === f.col)) {  // começa pela coluna mais adiantada que tem peça
+        const prefer = ["producao", "pronto", "material", "pauta", "ideia", "publicado", "fora"];
+        f.col = prefer.find(id => todas.some(c => c.id === id) && conta(id)) || todas[0].id;
+      }
+      const seletor = uma ? `<div class="colunas-sel" role="group" aria-label="Coluna">${todas.map(col =>
+        `<button data-col="${col.id}" aria-pressed="${col.id === f.col}"><span class="ponto" style="background:${corCol(col.id)}"></span>${col.nome} <span class="n">${conta(col.id)}</span></button>`).join("")}</div>` : "";
+      const cols = uma ? todas.filter(c => c.id === f.col) : todas;
+      const corpo = seletor + `<div class="quadro${uma ? " uma" : ""}">${cols.map(col => {
         let itens = lista.filter(c => c.coluna === col.id);
         if (col.id === "publicado") itens.sort((a, b) => (b.publicado_em || "").localeCompare(a.publicado_em || ""));
         else itens.sort((a, b) => (b.ice || 0) - (a.ice || 0));
@@ -223,31 +253,70 @@
           ${itens.map(cartao).join("") || '<div class="vazio small" style="padding:4px">Nada aqui.</div>'}
           ${escondidos ? `<button class="mais" data-tudo>+ ${escondidos} no ar há mais de 14 dias</button>` : ""}</section>`;
       }).join("")}</div>`;
-      if (soCorpo) { $(".quadro", app).outerHTML = corpo; ligarMais(); return; }
-      casca("quadro", cabeca("Quadro", "Cada cartão é uma peça. A coluna vem da etapa no backlog; a produção empurra para a frente.") +
-        filtros(f, `<label class="check"><input type="checkbox" data-op="tudo" ${f.tudo ? "checked" : ""}> Mostrar tudo no ar e arquivado</label>
-          <label class="check"><input type="checkbox" data-op="fora" ${f.fora ? "checked" : ""}> Pausadas e descartadas</label>`) + corpo);
+      if (soCorpo) { $("#quadro-corpo", app).innerHTML = corpo; ligarMais(); return; }
+      casca("quadro", cabeca("Quadro", uma ? "" : "Cada cartão é uma peça. A coluna vem da etapa no backlog; a produção empurra para a frente.") +
+        filtros(f, `<label class="check"><input type="checkbox" data-op="tudo" ${f.tudo ? "checked" : ""}> No ar há mais tempo</label>
+          <label class="check"><input type="checkbox" data-op="fora" ${f.fora ? "checked" : ""}> Pausadas</label>`) + `<div id="quadro-corpo">${corpo}</div>`);
       ligarFiltros(f, "quadro", desenhar);
       app.querySelectorAll("[data-op]").forEach(i => i.addEventListener("change", () => { f[i.dataset.op] = i.checked; pref.gravar("quadro", { ...f, q: "" }); desenhar(); }));
       ligarMais();
     };
-    const ligarMais = () => app.querySelectorAll("[data-tudo]").forEach(b => b.addEventListener("click", () => { f.tudo = true; pref.gravar("quadro", { ...f, q: "" }); desenhar(); }));
+    const trocar = (id) => { f.col = id; pref.gravar("quadro", { ...f, q: "" }); desenhar(true); };
+    const ligarMais = () => {
+      app.querySelectorAll("[data-tudo]").forEach(b => b.addEventListener("click", () => { f.tudo = true; pref.gravar("quadro", { ...f, q: "" }); desenhar(); }));
+      app.querySelectorAll("[data-col]").forEach(b => b.addEventListener("click", () => trocar(b.dataset.col)));
+      const ativo = $(".colunas-sel [aria-pressed=true]", app);
+      if (ativo) ativo.scrollIntoView({ block: "nearest", inline: "center" });
+    };
+    // Deslizar para o lado troca de coluna no celular.
+    let x0 = null, y0 = null;
+    app.ontouchstart = (ev) => { if (!ev.target.closest(".quadro.uma")) { x0 = null; return; } x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; };
+    app.ontouchend = (ev) => {
+      if (x0 == null || location.hash.replace(/^#\/?/, "") !== "quadro") return;
+      const dx = ev.changedTouches[0].clientX - x0, dy = ev.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+      const ids = [...app.querySelectorAll("[data-col]")].map(b => b.dataset.col), i = ids.indexOf(f.col) + (dx < 0 ? 1 : -1);
+      if (i >= 0 && i < ids.length) trocar(ids[i]);
+    };
     desenhar();
   }
 
   // ------------------------------------------------------------------ lista (tabela)
   function tabelaOrdenavel(cols, linhas, idTabela) {
     let ord = pref.ler("ord:" + idTabela, null);
-    const corpo = () => {
+    const ordenadas = () => {
       const ls = [...linhas];
-      if (ord) {
-        const c = cols.find(c => c.k === ord.k);
+      const c = ord && cols.find(c => c.k === ord.k);
+      if (c) {
         ls.sort((a, b) => { const va = c.v ? c.v(a) : a[c.k], vb = c.v ? c.v(b) : b[c.k];
           const r = va == null ? 1 : vb == null ? -1 : typeof va === "number" ? va - vb : String(va).localeCompare(String(vb), "pt-BR");
           return ord.dir === "asc" ? r : -r; });
       }
-      return ls.map(l => `<tr>${cols.map(c => `<td class="${c.n ? "n" : ""}">${c.r ? c.r(l) : esc(l[c.k] ?? "")}</td>`).join("")}</tr>`).join("");
+      return ls;
     };
+    const corpo = () => {
+      return ordenadas().map(l => `<tr>${cols.map(c => `<td class="${c.n ? "n" : ""}">${c.r ? c.r(l) : esc(l[c.k] ?? "")}</td>`).join("")}</tr>`).join("");
+    };
+    if (celular()) {
+      // Celular: cada linha vira uma ficha (colunas `cab` no topo, as outras em campos) e a ordem vai num seletor.
+      const fichas = () => {
+        const val = (c, l) => c.r ? c.r(l) : esc(l[c.k] ?? "");
+        return ordenadas().map(l => `<div class="ficha"><div class="cab">${cols.filter(c => c.cab).map(c => val(c, l)).join("")}</div>
+          <dl class="campos">${cols.filter(c => !c.cab).map(c => { const v = val(c, l); return v && v !== "—" && !/^<span[^>]*><\/span>$/.test(v) ? `<div class="${c.largo ? "largo" : ""}"><dt>${c.t}</dt><dd>${v}</dd></div>` : ""; }).join("")}</dl></div>`).join("")
+          || '<div class="vazio">Nada aqui.</div>';
+      };
+      const html = `<div id="${idTabela}"><div class="ordenar"><span>${linhas.length} ${linhas.length === 1 ? "item" : "itens"}</span>
+        <label>Ordenar <select class="ordem" aria-label="Ordenar por"><option value="">Original</option>${cols.map(c => `<option value="${c.k}" ${ord && ord.k === c.k ? "selected" : ""}>${c.t}</option>`).join("")}</select>
+        <button class="dir" type="button" aria-label="Inverter a ordem">${ord && ord.dir === "asc" ? "↑" : "↓"}</button></label></div>
+        <div class="fichas">${fichas()}</div></div>`;
+      const ligar = () => {
+        const box = document.getElementById(idTabela), sel = $(".ordem", box), dir = $(".dir", box);
+        const redesenhar = () => { pref.gravar("ord:" + idTabela, ord); dir.textContent = ord && ord.dir === "asc" ? "↑" : "↓"; $(".fichas", box).innerHTML = fichas(); };
+        sel.addEventListener("change", () => { ord = sel.value ? { k: sel.value, dir: ord ? ord.dir : "desc" } : null; redesenhar(); });
+        dir.addEventListener("click", () => { if (!ord) return; ord = { ...ord, dir: ord.dir === "asc" ? "desc" : "asc" }; redesenhar(); });
+      };
+      return { html, ligar };
+    }
     const html = `<div class="tabela-wrap"><table class="t" id="${idTabela}"><thead><tr>${cols.map(c =>
       `<th data-ord="${c.k}" class="${c.n ? "n" : ""} ${ord && ord.k === c.k ? ord.dir : ""}">${c.t}</th>`).join("")}</tr></thead><tbody>${corpo()}</tbody></table></div>`;
     const ligar = () => {
@@ -265,20 +334,20 @@
     const f = Object.assign({ plat: "todas", q: "" }, pref.ler("lista", {}));
     f.q = "";
     const cols = [
-      { k: "id", t: "ID", r: l => link(l.id) },
-      { k: "titulo", t: "Peça", r: l => `<a href="#/card/${encodeURIComponent(l.id)}">${esc(l.titulo)}</a>${l.trial ? ' <span class="chip hi">Trial</span>' : ""}` },
+      { k: "id", t: "ID", cab: true, r: l => `<span class="mono">${link(l.id)}</span>` },
+      { k: "titulo", t: "Peça", cab: true, r: l => `<a href="#/card/${encodeURIComponent(l.id)}">${esc(l.titulo)}</a>${l.trial ? ' <span class="chip hi">Trial</span>' : ""}` },
       { k: "etapa", t: "Etapa", v: l => D.etapas.findIndex(e => e.id === l.etapa), r: l => `<span class="chip"><span class="ponto" style="background:${corCol(l.coluna)}"></span>${esc(etapa(l.etapa).nome)}</span>` },
       { k: "plataforma", t: "Onde" },
       { k: "papel", t: "Papel" },
       { k: "ice", t: "ICE", n: true },
-      { k: "proximo", t: "Próximo passo", v: l => proximoPasso(l), r: l => `<span class="small muted">${proximoPasso(l)}</span>` },
+      { k: "proximo", t: "Próximo passo", largo: true, v: l => proximoPasso(l), r: l => `<span class="small muted">${proximoPasso(l)}</span>` },
       { k: "publicado_em", t: "No ar", r: l => l.publicado_em ? dataCurta(l.publicado_em) : "" },
       { k: "views", t: "Views", n: true, v: l => (l.metricas[0] || {}).views, r: l => l.metricas[0] ? num(l.metricas[0].views) : "" },
       { k: "seg", t: "Seguidores", n: true, v: l => (l.metricas[0] || {}).seguidores, r: l => l.metricas[0] ? num(l.metricas[0].seguidores) : "" },
     ];
     const desenhar = () => {
       const t = tabelaOrdenavel(cols, filtrar(D.cards, f), "t-lista");
-      casca("lista", cabeca("Lista", "Todas as peças numa tabela. Clique no cabeçalho para ordenar.") + filtros(f) + `<div id="lista-corpo">${t.html}</div>`);
+      casca("lista", cabeca("Lista", celular() ? "Todas as peças, com filtro e ordem." : "Todas as peças numa tabela. Clique no cabeçalho para ordenar.") + filtros(f) + `<div id="lista-corpo">${t.html}</div>`);
       t.ligar();
       ligarFiltros(f, "lista", (soCorpo) => {
         if (!soCorpo) return desenhar();
@@ -306,7 +375,7 @@
         <h1 style="margin-top:6px">${esc(c.titulo)}</h1></div>
         <div class="carimbo">${c.etapa_fonte === "inferida" ? '<span class="chip alerta" title="Falta a coluna Etapa no arquivo de origem">etapa inferida</span>' : `etapa de ${esc(c.etapa_fonte)}`}</div></div>
       ${trilha}
-      <div class="grade g2" style="margin-top:16px;align-items:start">
+      <div class="grade g2 mt" style="align-items:start">
         <div class="grade">
           <div class="bloco"><h2>Resumo</h2>
             ${c.ideia ? `<p class="small" style="margin:0 0 14px">${comLinks(c.ideia)}</p>` : ""}
@@ -329,10 +398,10 @@
         </div>
         <div class="grade">
           ${m.length ? `<div class="bloco"><div class="bloco-cab"><h2>Números</h2><span class="small muted">API, coleta de ${dataCurta(m[0].coletado_em)}</span></div>
-            ${m.map(x => `<div class="grade g3" style="gap:12px;margin-bottom:12px">
+            ${m.map(x => `<div class="nums-peca">
               ${[["Views", num(x.views)], ["Alcance", num(x.alcance)], ["Seguidores", num(x.seguidores)], ["Envios ÷ alcance", pct(x.envios_pct, 2)],
                  ["Saves ÷ alcance", pct(x.saves_pct, 2)], [x.retencao_3s_pct != null ? "Retenção 3 s" : "Curtidas", x.retencao_3s_pct != null ? pct(x.retencao_3s_pct) : num(x.curtidas)]]
-                .map(([r, v]) => `<div class="tile"><span class="rot">${r}</span><span class="num" style="font-size:22px">${v}</span></div>`).join("")}</div>
+                .map(([r, v]) => `<div class="tile"><span class="rot">${r}</span><span class="num">${v}</span></div>`).join("")}</div>
               ${x.serie && x.serie.length > 1 ? `<div class="g-serie" data-cod="${esc(x.codigo)}"></div>` : ""}`).join("")}</div>` : ""}
           ${c.post ? `<div class="bloco"><h2>Post no LinkedIn</h2><dl class="campos">${Object.entries(c.post).filter(([k, v]) => v && k !== "ID").map(([k, v]) => campo(esc(k), comLinks(v))).join("")}</dl></div>` : ""}
           <div class="bloco"><h2>Detalhes</h2>
@@ -351,6 +420,8 @@
           </div>
         </div>
       </div>`);
+    const aqui = $(".trilha .aqui", app);  // no celular a trilha rola de lado: mostra a etapa atual
+    if (aqui) aqui.parentElement.scrollLeft = aqui.offsetLeft - aqui.parentElement.clientWidth / 2 + aqui.clientWidth / 2;
     app.querySelectorAll(".g-serie").forEach(box => {
       const x = m.find(y => y.codigo === box.dataset.cod);
       const porDia = {}; x.serie.forEach(p => { porDia[p.em.slice(0, 10)] = p; });
@@ -368,7 +439,7 @@
     const sem = P.semana || [];
     const colsPosts = [
       { k: "publicado_em", t: "Data", r: l => dataCurta(l.publicado_em) },
-      { k: "titulo", t: "Peça", r: l => l.card ? `<a href="#/card/${encodeURIComponent(l.card)}">${esc(l.titulo)}</a>` : `<a href="${esc(l.link)}" target="_blank" rel="noopener" class="muted">${esc(l.tipo)} fora do estúdio</a>` },
+      { k: "titulo", t: "Peça", cab: true, r: l => l.card ? `<a href="#/card/${encodeURIComponent(l.card)}">${esc(l.titulo)}</a>` : `<a href="${esc(l.link)}" target="_blank" rel="noopener" class="muted">${esc(l.tipo)} fora do estúdio</a>` },
       { k: "tipo", t: "Formato" },
       { k: "views", t: "Views", n: true, r: l => num(l.views) },
       { k: "alcance", t: "Alcance", n: true, r: l => num(l.alcance) },
@@ -387,7 +458,7 @@
         <div class="bloco"><h2>Views por dia</h2><div id="g3"></div></div>
         <div class="bloco"><h2>Alcance por dia</h2><div id="g4"></div></div>
       </div>
-      <div class="grade g2" style="margin-top:16px">
+      <div class="grade g2 mt">
         <div class="bloco"><h2>Semana contra a anterior</h2>
           <div class="tabela-wrap"><table class="t"><thead><tr><th>Métrica</th><th class="n">Atual</th><th class="n">Anterior</th><th class="n">Δ</th></tr></thead><tbody>
           ${sem.map(s => { const d = s.atual != null && s.anterior != null ? s.atual - s.anterior : null;
@@ -402,8 +473,8 @@
             ${mixT.length ? `<h3 style="margin:14px 0 6px">Por tema</h3><div id="g-tema"></div>` : ""}</div>
         </div>
       </div>
-      <div class="bloco" style="margin-top:16px"><h2>Stories</h2><div id="g-st"></div></div>
-      <div style="margin-top:16px"><div class="bloco-cab"><h2>Todas as peças do feed</h2><span class="small muted">${posts.length} posts · última coleta</span></div>${tp.html}</div>`);
+      <div class="bloco mt"><h2>Stories</h2><div id="g-st"></div></div>
+      <div class="mt"><div class="bloco-cab"><h2>Todas as peças do feed</h2><span class="small muted">${posts.length} posts · última coleta</span></div>${tp.html}</div>`);
     tp.ligar();
     Graf.linha($("#g1"), { series: [{ nome: "Seguidores", cor: "var(--s1)", pontos: S.seguidores.map(p => ({ x: p.data, y: p.seguidores })) }] });
     Graf.divergente($("#g2"), { dias: conta.map(c => c.data), cima: { nome: "Seguiram", cor: "var(--s1)", valores: conta.map(c => c.seguiram) },
@@ -428,11 +499,11 @@
     const desenhar = () => {
       const ls = D.decisoes.filter(d => f.est === "todas" || d.estado === f.est);
       const t = tabelaOrdenavel([
-        { k: "id", t: "ID", r: l => `<span class="mono">${l.id}</span>` },
-        { k: "proposta", t: "Proposta", r: l => `<span class="small">${comLinks(l.proposta)}</span>` },
+        { k: "id", t: "ID", cab: true, r: l => `<span class="mono">${l.id}</span>` },
+        { k: "proposta", t: "Proposta", largo: true, r: l => `<span class="small">${comLinks(l.proposta)}</span>` },
         { k: "aberta_em", t: "Aberta", r: l => dataCurta(l.aberta_em || "") },
-        { k: "estado", t: "Estado", r: l => `<span class="chip ${l.estado === "aguardando" ? "alerta" : l.estado === "aprovada" ? "ok" : ""}">${esc(l.estado)}</span>` },
-        { k: "resposta", t: "Resposta", r: l => `<span class="small muted">${comLinks(l.resposta)}</span>` }], ls, "t-dec");
+        { k: "estado", t: "Estado", cab: true, r: l => `<span class="chip ${l.estado === "aguardando" ? "alerta" : l.estado === "aprovada" ? "ok" : ""}">${esc(l.estado)}</span>` },
+        { k: "resposta", t: "Resposta", largo: true, r: l => `<span class="small muted">${comLinks(l.resposta)}</span>` }], ls, "t-dec");
       casca("decisoes", cabeca("Decisões", 'Propostas dos agentes a você. Para aprovar, diga "aprovo D-0xx" numa sessão local.') +
         `<div class="filtros"><div class="seg">${estados.map(e => `<button data-est="${e}" aria-pressed="${f.est === e}">${e[0].toUpperCase() + e.slice(1)} <span class="muted">${e === "todas" ? D.decisoes.length : D.decisoes.filter(d => d.estado === e).length}</span></button>`).join("")}</div></div>` + t.html);
       t.ligar();
@@ -452,16 +523,16 @@
   }
   function doc(id) {
     if (id === "arvore") {
-      const t = tabelaOrdenavel([{ k: "no_id", t: "Nó", r: l => `<span class="mono">${esc(l.no_id)}</span>` }, { k: "pai_id", t: "Pai" }, { k: "tipo", t: "Tipo" },
-        { k: "enunciado", t: "Enunciado", r: l => `<span class="small">${esc(l.enunciado)}</span>` }, { k: "metrica_principal", t: "Métrica" },
-        { k: "alvo_ou_limite", t: "Alvo", r: l => `<span class="small">${esc(l.alvo_ou_limite)}</span>` }, { k: "estado_medicao", t: "Medição" }], D.arvore, "t-arv");
+      const t = tabelaOrdenavel([{ k: "no_id", t: "Nó", cab: true, r: l => `<span class="mono">${esc(l.no_id)}</span>` }, { k: "pai_id", t: "Pai" }, { k: "tipo", t: "Tipo", cab: true },
+        { k: "enunciado", t: "Enunciado", largo: true, r: l => `<span class="small">${esc(l.enunciado)}</span>` }, { k: "metrica_principal", t: "Métrica" },
+        { k: "alvo_ou_limite", t: "Alvo", largo: true, r: l => `<span class="small">${esc(l.alvo_ou_limite)}</span>` }, { k: "estado_medicao", t: "Medição" }], D.arvore, "t-arv");
       casca("docs", cabeca("Árvore de resultados") + t.html); t.ligar(); return;
     }
     const r = id.startsWith("relatorio-") ? D.relatorios.find(x => "relatorio-" + x.dia === id) : null;
     const d = r ? { titulo: "Relatório de " + dataCurta(r.dia), arquivo: `relatorios/diario/${r.dia}.md`, md: r.md } : D.docs.find(x => x.id === id);
     if (!d) { casca("docs", cabeca("Documento não encontrado") + '<a href="#/docs">Voltar</a>'); return; }
     casca("docs", `<div class="small muted"><a href="#/docs">Documentos</a> · <span class="mono">${esc(d.arquivo)}</span></div>` +
-      `<div class="bloco" style="margin-top:12px;max-width:980px"><div class="md">${md(d.md).replace(/\b(B-\d{3})\b(?![^<]*>)/g, m => card(m) ? `<a href="#/card/${m}">${m}</a>` : m)}</div></div>`);
+      `<div class="bloco doc-bloco mt"><div class="md">${md(d.md).replace(/\b(B-\d{3})\b(?![^<]*>)/g, m => card(m) ? `<a href="#/card/${m}">${m}</a>` : m)}</div></div>`);
   }
 
   // ------------------------------------------------------------------ qualidade dos dados
@@ -485,12 +556,39 @@
     if (esq) esq.addEventListener("click", () => { pref.gravar("chave", null); location.reload(); });
   }
 
+  // ------------------------------------------------------------------ mais (celular) e app instalado
+  let pedidoInstalar = null;
+  window.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); pedidoInstalar = ev; });
+  const instalado = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  function mais() {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const item = (h, n, sub) => `<li><a href="#/${h}">${ICONES[h]}<span>${n}<small>${sub}</small></span><span class="seta">›</span></a></li>`;
+    casca("mais", cabeca("Mais") + `
+      <div class="bloco"><ul class="menu">
+        ${item("lista", "Lista", "Todas as peças, com filtro e ordem")}
+        ${item("docs", "Documentos", "Pauta, metas, relatórios, manual")}
+        ${item("dados", "Dados", "De onde vem cada número e o que falta normalizar")}
+      </ul></div>
+      ${instalado() ? "" : `<div class="bloco mt"><h2>Instalar no celular</h2>
+        ${pedidoInstalar ? `<p class="small muted" style="margin:0 0 12px">Abre como app, em tela cheia, e mostra os últimos dados mesmo sem internet.</p><button class="btn" id="instalar">Instalar o app</button>`
+          : `<p class="small muted" style="margin:0">${ios ? "No Safari, toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>." : "No menu do navegador, escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>."} O app abre em tela cheia e mostra os últimos dados mesmo sem internet.</p>`}</div>`}
+      <div class="bloco mt"><ul class="menu">
+        <li><button id="m-tema" type="button">${ico('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>')}<span>Tema<small>${({ auto: "Do sistema", light: "Claro", dark: "Escuro" })[pref.ler("tema", "auto")]}</small></span></button></li>
+        ${pref.ler("chave", null) ? `<li><button id="m-sair" type="button">${ICONES.sair}<span>Esquecer a senha neste aparelho<small>Pede a senha de novo na próxima vez</small></span></button></li>` : ""}
+      </ul></div>`);
+    const ins = $("#instalar");
+    if (ins) ins.addEventListener("click", async () => { pedidoInstalar.prompt(); await pedidoInstalar.userChoice.catch(() => null); pedidoInstalar = null; mais(); });
+    $("#m-tema").addEventListener("click", () => { $("#tema").click(); mais(); });
+    const sair = $("#m-sair");
+    if (sair) sair.addEventListener("click", () => { pref.gravar("chave", null); location.reload(); });
+  }
+
   // ------------------------------------------------------------------ rotas e tema
   function rota() {
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
     const [a, ...resto] = h.split("/"), arg = resto.join("/");
     try {
-      const vistas = { "": visao, quadro, lista, metricas, decisoes, docs, dados };
+      const vistas = { "": visao, quadro, lista, metricas, decisoes, docs, dados, mais };
       if (a === "card") detalhe(arg);
       else if (a === "doc") doc(arg);
       else (vistas[a] || visao)();
@@ -505,9 +603,39 @@
   $("#tema").addEventListener("click", () => { const t = pref.ler("tema", "auto"); pref.gravar("tema", { auto: "light", light: "dark", dark: "auto" }[t]); tema(); });
   tema();
 
-  let largura = window.innerWidth;
-  window.addEventListener("resize", () => { if (Math.abs(window.innerWidth - largura) > 80) { largura = window.innerWidth; if (D) rota(); } });
+  let largura = window.innerWidth, eraCelular = celular();
+  window.addEventListener("resize", () => {
+    if (Math.abs(window.innerWidth - largura) > 80 || celular() !== eraCelular) { largura = window.innerWidth; eraCelular = celular(); if (D) rota(); }
+  });
 
-  carregar().then((dados) => { D = dados; window.addEventListener("hashchange", rota); rota(); })
+  // Atualizar sem recarregar a página (no app instalado não há "puxar para atualizar"); ao voltar para o app depois de 10 min, busca sozinho.
+  let buscouEm = 0;
+  const avisoRede = $(".aviso-rede");
+  function marcarRede() {
+    const off = doCache || !navigator.onLine;
+    avisoRede.classList.toggle("ativo", off);
+    avisoRede.textContent = off && D ? `Sem conexão · mostrando os dados de ${new Date(D.gerado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : "";
+  }
+  async function atualizar(manual) {
+    const btn = $("#atualizar");
+    btn.classList.add("girando"); btn.disabled = true;
+    try {
+      const novo = await carregar();
+      const mudou = !D || novo.gerado_em !== D.gerado_em;
+      D = novo; buscouEm = Date.now();
+      if (mudou || manual) { const y = window.scrollY; rota(); window.scrollTo(0, y); }
+    } catch (e) { if (manual) alert(e.message); }
+    finally { btn.classList.remove("girando"); btn.disabled = false; marcarRede(); }
+  }
+  $("#atualizar").addEventListener("click", () => atualizar(true));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && D && Date.now() - buscouEm > 6e5) atualizar(false); });
+  window.addEventListener("online", () => { if (D) atualizar(false); });
+  window.addEventListener("offline", marcarRede);
+
+  carregar().then((dados) => { D = dados; buscouEm = Date.now(); window.addEventListener("hashchange", rota); rota(); marcarRede(); })
     .catch((e) => { app.innerHTML = `<div class="portao"><div class="bloco">${esc(e.message)}</div></div>`; });
+
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch((e) => console.warn("service worker", e)));
+  }
 })();
