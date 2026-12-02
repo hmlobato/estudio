@@ -80,6 +80,7 @@ nav.abas { display: none; }
 nav.barra-inf { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 4px var(--sa-r) calc(4px + var(--sa-b)) var(--sa-l); background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: saturate(1.2) blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--border); }
+nav.barra-inf:empty { display: none; }
 nav.barra-inf a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-height: 50px; text-decoration: none; color: var(--text-2); font-size: 11px; font-weight: 600; border-radius: 12px; }
 nav.barra-inf a svg { width: 22px; height: 22px; }
