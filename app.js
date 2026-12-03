@@ -202,7 +202,7 @@
         <div class="bloco"><h2>Stories de hoje e amanhã</h2>
           ${(P.story_hoje || []).length ? `<ul class="lista">${P.story_hoje.map(s => `<li><span class="chip">${esc(s.quando)}</span><span class="small"><b>${esc(s.tipo)}</b> · ${esc(s.telas)} telas<br>${comLinks(s.assunto)}${s.sticker ? `<br><span class="muted">Sticker: ${esc(s.sticker)}</span>` : ""}</span></li>`).join("")}</ul>` : '<div class="vazio">Sem Story na pauta para hoje.</div>'}</div>
         <div class="bloco"><div class="bloco-cab"><h2>Rotinas</h2><a class="small muted" href="#/dados">saúde dos dados</a></div>
-          <ul class="lista">${rotinas.map(r => { const atrasada = r.dias_desde == null || r.dias_desde > 2;
+          <ul class="lista">${rotinas.map(r => { const atrasada = r.atrasada;
             return `<li><span class="chip ${atrasada ? "alerta" : "ok"}">${atrasada ? "⚠ atrasada" : "✓ em dia"}</span><span class="small"><b>${esc(r.rotina)}</b> · ${esc(r.cadencia)}<br><span class="muted">última ${r.ultima ? quando(r.ultima.slice(0, 10)) : "nunca"}${r.erros ? ` · ${r.erros} erro(s)` : ""}</span></span></li>`; }).join("")}</ul></div>
       </div>`);
     Graf.linha($("#g-seg"), { series: [{ nome: "Seguidores", cor: "var(--s1)", pontos: seg.map(p => ({ x: p.data, y: p.seguidores })) }], altura: 200 });
@@ -548,7 +548,7 @@
           <div class="bloco"><h2>Fontes</h2><div class="tabela-wrap"><table class="t"><thead><tr><th>Arquivo</th><th>Último commit</th></tr></thead><tbody>
             ${D.fontes.map(f => `<tr><td class="mono">${esc(f.arquivo)}</td><td>${f.commit_em ? new Date(f.commit_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"}</td></tr>`).join("")}</tbody></table></div></div>
           <div class="bloco"><h2>Rotinas</h2><div class="tabela-wrap"><table class="t"><thead><tr><th>Rotina</th><th>Cadência</th><th>Última</th></tr></thead><tbody>
-            ${(D.painel.rotinas || []).map(r => `<tr><td>${esc(r.rotina)}</td><td class="small">${esc(r.cadencia)}</td><td>${r.ultima ? dataCurta(r.ultima.slice(0, 10)) : "—"}${r.dias_desde > 2 ? ' <span class="chip alerta">atrasada</span>' : ""}</td></tr>`).join("")}</tbody></table></div></div>
+            ${(D.painel.rotinas || []).map(r => `<tr><td>${esc(r.rotina)}</td><td class="small">${esc(r.cadencia)}</td><td>${r.ultima ? dataCurta(r.ultima.slice(0, 10)) : "—"}${r.atrasada ? ' <span class="chip alerta">atrasada</span>' : ""}</td></tr>`).join("")}</tbody></table></div></div>
           ${pref.ler("chave", null) ? `<div class="bloco"><h2>Este aparelho</h2><p class="small muted">A chave do portal está guardada aqui.</p><button class="btn" id="esquecer">Esquecer a senha neste aparelho</button></div>` : ""}
         </div>
       </div>`);
