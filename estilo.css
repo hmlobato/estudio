@@ -323,3 +323,26 @@ table.t a { text-decoration: none; font-weight: 600; }
 .kpi span { font-size: 12.5px; color: var(--text-2); }
 .seg a { padding: 8px 13px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--text-2); white-space: nowrap; text-decoration: none; }
 .seg a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* conclusões em número grande (Métricas › Horários e Seguidores) */
+.conclusoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 4px; }
+.conc { display: flex; flex-direction: column; gap: 4px; border-left: 4px solid var(--border); }
+.conc-n { font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.conc-t { font-weight: 700; font-size: 15px; line-height: 1.25; }
+.conc-f { margin: 2px 0 6px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.chip-forca { align-self: flex-start; font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--bg-2, rgba(127,127,127,.12)); color: var(--text-2); }
+.conc-forte { border-left-color: var(--s1); } .conc-forte .chip-forca { background: var(--s1); color: #fff; }
+.conc-moderada { border-left-color: var(--s1); }
+.conc-fraca { border-left-color: var(--s2); }
+.conc-inconclusiva { border-left-color: var(--border); }
+.conc-dado { border-left-color: var(--text-2); }
+@media (max-width: 759px) {
+  .conclusoes { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .conc { padding: 12px; }
+  .conc-n { font-size: 30px; }
+  .conc-t { font-size: 13.5px; }
+  .conc-f { font-size: 12.5px; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi b { font-size: 20px; }
+}
+.nw { white-space: nowrap; }
