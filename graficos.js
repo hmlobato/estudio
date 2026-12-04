@@ -163,10 +163,10 @@
     const fundo = (v, i, j) => {
       if (v == null) return "transparent";
       let p, c = cor;
-      if (centro == null) p = max === min ? 60 : 12 + 88 * (v - min) / (max - min);
+      if (centro == null) p = max === min ? 60 : 4 + 96 * Math.pow((v - min) / (max - min), 1.6);  // curva: separa o topo
       else {
         const lado = v >= centro ? Math.max(max - centro, 1e-9) : Math.max(centro - min, 1e-9);
-        p = Math.min(100, 8 + 82 * Math.abs(v - centro) / lado); c = v >= centro ? cor : corBaixo;
+        p = Math.min(100, 30 + 70 * Math.abs(v - centro) / lado); c = v >= centro ? cor : corBaixo;
       }
       if (apagar(i, j)) p = p * 0.35;
       return `color-mix(in srgb, ${c} ${p.toFixed(0)}%, var(--surface-2))`;

@@ -581,11 +581,11 @@
     const H = D.horarios, O = H.online;
     const horas = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
     const fx = (s) => s.replace("–", "–").replace("h", " h");
-    const ind = (v) => v == null ? "—" : num(v, 2) + "×";
+    const ind = (v) => v == null ? "—" : Math.round((v - 1) * 100) === 0 ? "normal" : (v > 1 ? "+" : "−") + Math.abs(Math.round((v - 1) * 100)) + "%";  // contra o normal (1,0× = 0%)
     const colsF = [
       { k: "faixa", t: "Faixa", cab: true },
       { k: "n", t: "Peças", n: true, r: l => num(l.n) },
-      { k: "ind_alcance", t: "Alcance × vizinhas", n: true, r: l => `${ind(l.ind_alcance)}${l.amostra_pequena ? ' <span class="muted">(pouca)</span>' : ""}` },
+      { k: "ind_alcance", t: "Alcance vs. normal", n: true, r: l => `${ind(l.ind_alcance)}${l.amostra_pequena ? ' <span class="muted">(pouca)</span>' : ""}` },
       { k: "acima_pct", t: "Acima das vizinhas", n: true, r: l => pct(l.acima_pct, 0) },
       { k: "envios_pct", t: "Envios %", n: true, r: l => pct(l.envios_pct, 2) },
       { k: "saves_pct", t: "Saves %", n: true, r: l => pct(l.saves_pct, 2) },
@@ -593,6 +593,10 @@
     ];
     const tf = tabelaOrdenavel(colsF, H.por_faixa, "t-faixas");
     const rho = H.correlacao.rho;
+    const celulas = [];
+    H.grade_desempenho.forEach((d, i) => d.forEach((c, j) => { if (c.n >= H.amostra_min && c.ind != null) celulas.push({ ...c, rot: `${H.dias_semana[i]} ${H.faixas[j]}` }); }));
+    celulas.sort((a, b) => b.ind - a.ind);
+    const vered = celulas.length > 1 ? `<p class="veredito">Melhor: <b class="bom">${celulas[0].rot} (${ind(celulas[0].ind)})</b>. Pior: <b class="ruim">${celulas[celulas.length - 1].rot} (${ind(celulas[celulas.length - 1].ind)})</b>. Só células com ${H.amostra_min}+ peças.</p>` : "";
     const forca = rho == null ? "sem dado" : Math.abs(rho) < 0.1 ? "nenhuma" : Math.abs(rho) < 0.3 ? "fraca" : Math.abs(rho) < 0.5 ? "moderada" : "forte";
     casca("metricas", cabeca("Métricas", "Quando postar: a atividade dos seguidores hora a hora contra o desempenho de cada peça no horário em que saiu.") + subMetricas("horarios") + conclusoesHtml("horarios") + `
       ${H.leitura ? `<details class="sec bloco mt"><summary>Leitura completa <span class="muted">método, números e comparação com o Muse</span></summary><div class="md" style="margin-top:10px">${md(H.leitura)}</div></details>` : ""}
@@ -607,13 +611,19 @@
         ${H.janelas.length ? `<div class="tabela-wrap"><table class="t"><thead><tr><th>Dia e faixa</th><th class="n">Online</th><th class="n">Alcance</th>${celular() ? "" : '<th class="n">Suas peças nesse dia e faixa</th>'}</tr></thead><tbody>
           ${H.janelas.map(j => `<tr><td><b>${j.dia}</b> <span class="nw">${j.faixa}</span></td><td class="n">${pct(j.online_pct, 0)}</td><td class="n">${ind(j.ind_alcance_faixa)}${celular() ? "" : ` <span class="muted">(n ${num(j.n_faixa)})</span>`}</td>${celular() ? "" : `<td class="n">${num(j.pecas_no_dia_e_faixa)}</td>`}</tr>`).join("")}
         </tbody></table></div>` : `<div class="vazio">Sem seguidores online coletados ainda.</div>`}</div>
-      <div class="bloco mt"><h2>Seguidores online por dia e hora</h2><div id="gh1"></div>
-        <p class="small muted">Média de ${num(O.dias)} dias (${O.de ? dataCurta(O.de) : "—"} a ${O.ate ? dataCurta(O.ate) : "—"}), hora de Brasília. A Meta guarda só 30 dias; a série cresce com a coleta diária. Tom mais escuro = mais gente online; o número marca as horas com 95% do pico ou mais.</p></div>
-      <div class="bloco mt"><h2>Desempenho das peças por dia e faixa</h2><div id="gh2"></div>
-        <p class="small muted">Mediana do alcance de cada peça dividido pelo das 10 vizinhas do mesmo formato (1,0× = igual às vizinhas): azul acima, laranja abaixo. Número na célula = peças. Célula apagada tem menos de 3 peças.</p></div>
+      <div class="bloco mt"><h2>Quando seus seguidores estão online</h2>
+        ${O.pico ? `<p class="veredito">Mais gente: <b>${O.pico.dia} ${O.pico.hora}h</b>. Menos: <b>${O.vale.dia} ${O.vale.hora}h</b>. Postar no pico <b>não</b> rendeu mais alcance.</p>` : ""}
+        <div id="gh1"></div>
+        <div class="legenda-calor"><span>poucos online</span><i class="grad-online"></i><span>muitos online</span></div>
+        <p class="small muted">Média de ${num(O.dias)} dias (${O.de ? dataCurta(O.de) : "—"} a ${O.ate ? dataCurta(O.ate) : "—"}), hora de Brasília. Toque numa célula para ver o número.</p></div>
+      <div class="bloco mt"><h2>Onde suas peças renderam mais e menos</h2>
+        ${vered}
+        <div id="gh2"></div>
+        <div class="legenda-calor"><span class="par"><b class="sw-bom"></b>melhor que o normal</span><span class="par"><b class="sw-ruim"></b>pior que o normal</span><span class="par"><b class="sw-vazio"></b>poucas peças</span></div>
+        <p class="small muted">Número = alcance contra o normal da época (as 10 peças vizinhas do mesmo formato). 0% = normal. Célula sem número tem menos de 3 peças; toque para ver.</p></div>
       <div class="grade g2 mt">
-        <div class="bloco"><h2>Alcance × vizinhas por faixa de horário</h2><div id="gh3"></div></div>
-        <div class="bloco"><h2>Alcance × vizinhas por dia da semana</h2><div id="gh4"></div></div>
+        <div class="bloco"><h2>Alcance vs. normal por faixa de horário</h2><div id="gh3"></div></div>
+        <div class="bloco"><h2>Alcance vs. normal por dia da semana</h2><div id="gh4"></div></div>
       </div>
       ${H.conta && H.conta.dias ? `<div class="grade g2 mt">
         <div class="bloco"><h2>Views da conta por dia da semana</h2><div id="gh5"></div>
@@ -632,12 +642,17 @@
       <p class="small muted mt">Correlação, não causa: o horário das peças antigas é comparado com a atividade dos últimos 30 dias, e formato, tema e gancho pesam mais que a hora. Fonte: ferramentas/horarios.py.</p>`);
     tf.ligar();
     Graf.calor($("#gh1"), { linhas: H.dias_semana, colunas: horas, valores: O.grade, passoColuna: 3,
-      rotulo: (i, j) => !celular() && O.pct[i][j] >= 95 ? O.pct[i][j] : "",
+
       dica: (i, j) => `<b>${H.dias_semana[i]} ${horas[j]}h</b><div class="l">${num(O.grade[i][j])} online · ${pct(O.pct[i][j], 0)} do pico</div>` });
-    const G = H.grade_desempenho;
-    Graf.calor($("#gh2"), { linhas: H.dias_semana, colunas: H.faixas.map(f => f.slice(0, 2)), valores: G.map(d => d.map(c => c.ind)), centro: 1,
-      rotulo: (i, j) => !celular() && G[i][j].n ? G[i][j].n : "", apagar: (i, j) => G[i][j].n < 3,
-      dica: (i, j) => `<b>${H.dias_semana[i]} ${fx(H.faixas[j])}</b><div class="l">${num(G[i][j].n)} peças · alcance ${ind(G[i][j].ind)} das vizinhas</div>` });
+    const G = H.grade_desempenho, cel = celular();  // no celular, faixas nas linhas e dias nas colunas: cabe o número
+    const g = (i, j) => cel ? G[j][i] : G[i][j];
+    const rotDia = cel ? H.faixas.map(f => f.replace("–", "–").replace(/h$/, "h")) : H.dias_semana;
+    const rotCol = cel ? H.dias_semana : H.faixas.map(f => f.slice(0, 2));
+    Graf.calor($("#gh2"), { linhas: rotDia, colunas: rotCol,
+      valores: rotDia.map((_, i) => rotCol.map((_, j) => g(i, j).ind)), centro: 1,
+      rotulo: (i, j) => g(i, j).n >= 3 && g(i, j).ind != null ? ind(g(i, j).ind).replace("normal", "0%") : "", apagar: (i, j) => g(i, j).n < 3,
+      dica: (i, j) => { const c = g(i, j), d = cel ? H.dias_semana[j] : H.dias_semana[i], f = cel ? H.faixas[i] : H.faixas[j];
+        return `<b>${d} ${fx(f)}</b><div class="l">${num(c.n)} peças · alcance ${ind(c.ind)} vs. normal</div>`; } });
     Graf.barras($("#gh3"), { itens: H.por_faixa.filter(f => f.n).map(f => ({ rotulo: `${fx(f.faixa)} (${f.n})`, valor: f.ind_alcance, cor: f.amostra_pequena ? "var(--border)" : (f.ind_alcance >= 1 ? "var(--s1)" : "var(--s2)") })), formato: ind });
     Graf.barras($("#gh4"), { itens: H.por_dia.map(f => ({ rotulo: `${f.dia} (${f.n})`, valor: f.ind_alcance, cor: f.amostra_pequena ? "var(--border)" : (f.ind_alcance >= 1 ? "var(--s1)" : "var(--s2)") })), formato: ind });
     if (H.conta && H.conta.dias) Graf.barras($("#gh5"), { itens: H.conta.por_dia.map(f => ({ rotulo: `${f.dia} (${f.n})`, valor: f.ind_views, extra: `${num(f.views)} views brutas · interações ${ind(f.ind_interacoes)}` })), formato: ind });

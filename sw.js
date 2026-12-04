@@ -1,6 +1,6 @@
 // Service worker do Portal do Estúdio. `portal.py publicar` troca "dev" pelo hash dos arquivos do site,
 // o que faz o navegador instalar a versão nova e apagar o cache antigo.
-const VERSAO = "dd198685d0";
+const VERSAO = "53fd45df1b";
 const CACHE = "portal-" + VERSAO;
 const BASE = ["./", "estilo.css?v=" + VERSAO, "graficos.js?v=" + VERSAO, "app.js?v=" + VERSAO, "manifest.webmanifest",
   "icone-192.png", "icone-512.png", "apple-touch-icon.png",

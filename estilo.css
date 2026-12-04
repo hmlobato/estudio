@@ -346,3 +346,15 @@ table.t a { text-decoration: none; font-weight: 600; }
   .kpi b { font-size: 20px; }
 }
 .nw { white-space: nowrap; }
+
+/* leitura dos mapas de calor: o que é bom e o que é ruim */
+.veredito { font-size: 15px; line-height: 1.45; margin: 2px 0 12px; }
+.veredito .bom { color: var(--s1); } .veredito .ruim { color: var(--s2); }
+.legenda-calor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
+.legenda-calor b { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.legenda-calor .sw-bom { background: var(--s1); } .legenda-calor .sw-ruim { background: var(--s2); margin-left: 0; }
+.legenda-calor .sw-vazio { border: 1px dashed var(--border); margin-left: 6px; }
+.legenda-calor span + b { margin-left: 8px; }
+.grad-online { flex: 1; max-width: 160px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, color-mix(in srgb, var(--s1) 12%, var(--surface-2)), var(--s1)); }
+.legenda-calor .par { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; white-space: nowrap; }
+.legenda-calor .par b { margin: 0; }
