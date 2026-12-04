@@ -432,7 +432,12 @@
   }
 
   // ------------------------------------------------------------------ métricas
-  function metricas() {
+  const SUB_METRICAS = [["", "Visão geral"], ["seguidores", "Seguidores"], ["horarios", "Horários"]];
+  const subMetricas = (ativa) => `<div class="filtros"><nav class="seg" aria-label="Métricas">${SUB_METRICAS.map(([h, n]) =>
+    `<a href="#/metricas${h ? "/" + h : ""}" ${h === ativa ? 'aria-current="page"' : ""}>${n}</a>`).join("")}</nav></div>`;
+  function metricas(sub) {
+    if (sub === "seguidores" && D.estudo) return metricasSeguidores();
+    if (sub === "horarios" && D.horarios) return metricasHorarios();
     const S = D.series, P = D.painel;
     const conta = S.conta_diaria.slice(-60);
     const posts = D.posts;
@@ -451,7 +456,7 @@
     ];
     const tp = tabelaOrdenavel(colsPosts, posts, "t-posts");
     const mixF = (P.mix || []).filter(x => x.grupo === "formato"), mixT = (P.mix || []).filter(x => x.grupo === "tema");
-    casca("metricas", cabeca("Métricas", "Série da API da Meta, coletada todo dia. Os números de cada peça também ficam no cartão dela.") + `
+    casca("metricas", cabeca("Métricas", "Série da API da Meta, coletada todo dia. Os números de cada peça também ficam no cartão dela.") + subMetricas("") + `
       <div class="grade g2">
         <div class="bloco"><h2>Seguidores</h2><div id="g1"></div></div>
         <div class="bloco"><h2>Seguiram e deixaram de seguir, por dia</h2><div id="g2"></div></div>
@@ -490,6 +495,130 @@
     const dSt = Object.keys(st).sort().slice(-45);
     Graf.linha($("#g-st"), { series: [{ nome: "Views somadas no dia", cor: "var(--s1)", pontos: dSt.map(d => ({ x: d, y: st[d].views })) },
       { nome: "Maior alcance de uma tela", cor: "var(--s2)", pontos: dSt.map(d => ({ x: d, y: st[d].reach })) }], zero: true, altura: 200 });
+  }
+
+  // ------------------------------------------------------------------ métricas · seguidores
+  function metricasSeguidores() {
+    const E = D.estudo, L = E.lista || [];
+    const ult = L[L.length - 1] || {};
+    const comPerfil = L.filter(l => l.saiu_mediana_seguidores != null);
+    const ultPerfil = comPerfil[comPerfil.length - 1];
+    const soma = (ls, k) => ls.reduce((s, l) => s + (l[k] || 0), 0);
+    const tempo = [["seguia_ate_3m", "Até 3 meses"], ["seguia_3a12m", "3 a 12 meses"], ["seguia_mais_12m", "Mais de 1 ano"], ["seguia_sem_data", "Sem data"]]
+      .map(([k, n]) => ({ rotulo: n, valor: soma(L, k) + soma(E.exports || [], k) }));
+    const tempoTot = tempo.reduce((s, t) => s + t.valor, 0);
+    const pf = E.perfis || {};
+    const linhaPerfil = (rot, f) => `<tr><td>${rot}</td><td class="n"><b>${f(pf.saiu)}</b></td><td class="n">${f(pf.fica)}</td></tr>`;
+    const profPct = (g) => g && g.consultados ? pct(100 * g.profissionais / g.consultados) : "—";
+    const nicho = (g, k) => g && g.profissionais ? pct(100 * (g[k] || 0) / g.profissionais) : "—";
+    const kpi = (v, t) => `<div class="bloco kpi"><b>${v}</b><span>${t}</span></div>`;
+    casca("metricas", cabeca("Métricas", "Quem sai e quem chega, pela lista diária do Muse e pelo estudo de saída. Só números agregados: os nomes ficam no e-mail diário.") + subMetricas("seguidores") + `
+      <div class="kpis">
+        ${kpi(num(ult.lista), `seguidores na lista de ${ult.data ? dataCurta(ult.data) : "—"}`)}
+        ${kpi(num(ult.sairam), "saíram na última lista" + (ult.sairam_confirmadas != null ? ` (${num(ult.sairam_confirmadas)} confirmadas)` : " (confirma amanhã)"))}
+        ${kpi(num(ult.chegaram), "chegaram na última lista")}
+        ${kpi(num(ult.nao_seguem_de_volta), `de ${num(ult.seguindo)} que você segue não seguem de volta`)}
+      </div>
+      <div class="grade g2 mt">
+        <div class="bloco"><h2>Lista do Muse: chegaram e saíram</h2><div id="gs1"></div>
+          <p class="small muted">Por id, comparando a lista do dia com a anterior. Saída só conta como confirmada quando também falta na lista seguinte.</p></div>
+        <div class="bloco"><h2>Série desde 16/11: chegaram e saíram</h2><div id="gs2"></div>
+          <p class="small muted">Contagem antiga: quem chegou pelo export menos a variação do total. Conta saídas a menos.</p></div>
+      </div>
+      <div class="grade g2 mt">
+        <div class="bloco"><h2>Quem sai × quem fica</h2>
+          ${ultPerfil ? `<div class="tabela-wrap"><table class="t"><thead><tr><th>Lista de ${dataCurta(ultPerfil.data)}</th><th class="n">Saiu</th><th class="n">Fica</th></tr></thead><tbody>
+            <tr><td>Mediana de seguidores da conta</td><td class="n"><b>${num(ultPerfil.saiu_mediana_seguidores)}</b></td><td class="n">${num(ultPerfil.fica_mediana_seguidores)}</td></tr>
+            <tr><td>Contas com menos de 100 seguidores</td><td class="n"><b>${pct(ultPerfil.saiu_pct_pequenas)}</b></td><td class="n">${pct(ultPerfil.fica_pct_pequenas)}</td></tr>
+            <tr><td>Verificadas</td><td class="n"><b>${pct(ultPerfil.saiu_pct_verificadas)}</b></td><td class="n">${pct(ultPerfil.fica_pct_verificadas)}</td></tr>
+            <tr><td>Que você segue</td><td class="n"><b>${num(ultPerfil.sairam_que_sigo)}</b></td><td class="n">—</td></tr>
+          </tbody></table></div>` : `<div class="vazio">Entra com a primeira saída confirmada (a lista do dia seguinte confirma).</div>`}
+          ${pf.saiu ? `<h3 style="margin:14px 0 6px">Amostra de perfis (${E.perfis_data ? dataCurta(E.perfis_data) : ""})</h3>
+          <div class="tabela-wrap"><table class="t"><thead><tr><th></th><th class="n">Saiu</th><th class="n">Fica</th></tr></thead><tbody>
+            ${linhaPerfil("Consultados", g => num(g && g.consultados))}
+            ${linhaPerfil("Conta profissional", profPct)}
+            ${linhaPerfil("Mediana de seguidores (profissionais)", g => num(g && g.seguidores_mediana))}
+            ${[["nicho_moda", "Nicho moda"], ["nicho_tech", "Nicho tech"], ["nicho_criador", "Nicho criador"], ["nicho_negocio", "Nicho negócio"]].map(([k, n]) => linhaPerfil(n, g => nicho(g, k))).join("")}
+          </tbody></table></div><p class="small muted">Nicho pela bio, por palavra-chave, só de conta profissional. Amostra pequena: leitura, não resultado.</p>` : ""}
+        </div>
+        <div class="grid grade">
+          <div class="bloco"><h2>Há quanto tempo seguia quem saiu</h2><div id="gs3"></div>
+            <p class="small muted">${num(tempoTot)} saídas com tempo de follow, somando a lista do Muse e os exports completos.</p></div>
+          <div class="bloco"><h2>Saída por ano em que começou a seguir</h2><div id="gs4"></div>
+            <p class="small muted">Taxa de saída da base de cada ano, no último export completo. Anos com base pequena oscilam muito.</p></div>
+        </div>
+      </div>
+      <div class="grade g2 mt">
+        <div class="bloco"><h2>Idade dos seguidores</h2><div id="gs5"></div></div>
+        <div class="bloco"><h2>Gênero dos seguidores</h2><div id="gs6"></div></div>
+      </div>
+      <p class="small muted mt">Demografia da Meta de ${E.demografia.de ? dataCurta(E.demografia.de) : "—"} a ${E.demografia.ate ? dataCurta(E.demografia.ate) : "—"}; entre parênteses, a mudança em pontos percentuais no período. Correlação, não causa.</p>`);
+    Graf.divergente($("#gs1"), { dias: L.map(l => l.data), cima: { nome: "Chegaram", cor: "var(--s1)", valores: L.map(l => l.chegaram) },
+      baixo: { nome: "Saíram", cor: "var(--s2)", valores: L.map(l => l.sairam_confirmadas ?? l.sairam) } });
+    const dia = (E.dia || []).slice(-60);
+    Graf.divergente($("#gs2"), { dias: dia.map(l => l.data), cima: { nome: "Chegaram", cor: "var(--s1)", valores: dia.map(l => l.chegaram) },
+      baixo: { nome: "Saíram", cor: "var(--s2)", valores: dia.map(l => l.sairam) } });
+    Graf.barras($("#gs3"), { itens: tempo.filter(t => t.valor).map(t => ({ rotulo: t.rotulo, valor: t.valor, extra: tempoTot ? pct(100 * t.valor / tempoTot) : "" })), cor: "var(--s2)" });
+    Graf.barras($("#gs4"), { itens: (E.coortes || []).filter(c => c.base >= 50).map(c => ({ rotulo: `${c.ano} (base ${num(c.base)})`, valor: c.taxa_pct })), cor: "var(--s2)", formato: v => pct(v, 2) });
+    const demo = (q) => (E.demografia[q] || []).map(x => ({ rotulo: x.valor, valor: x.pct, extra: `${num(x.seguidores)} seguidores · ${x.delta_pp > 0 ? "+" : ""}${num(x.delta_pp, 1)} pp` }));
+    Graf.barras($("#gs5"), { itens: demo("idade"), formato: v => pct(v) });
+    Graf.barras($("#gs6"), { itens: demo("genero").map(x => ({ ...x, rotulo: { M: "Masculino", F: "Feminino", U: "Não informado" }[x.rotulo] || x.rotulo })), formato: v => pct(v) });
+  }
+
+  // ------------------------------------------------------------------ métricas · horários
+  function metricasHorarios() {
+    const H = D.horarios, O = H.online;
+    const horas = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+    const fx = (s) => s.replace("–", "–").replace("h", " h");
+    const ind = (v) => v == null ? "—" : num(v, 2) + "×";
+    const colsF = [
+      { k: "faixa", t: "Faixa", cab: true },
+      { k: "n", t: "Peças", n: true, r: l => num(l.n) },
+      { k: "ind_alcance", t: "Alcance × vizinhas", n: true, r: l => `${ind(l.ind_alcance)}${l.amostra_pequena ? ' <span class="muted">(pouca)</span>' : ""}` },
+      { k: "acima_pct", t: "Acima das vizinhas", n: true, r: l => pct(l.acima_pct, 0) },
+      { k: "envios_pct", t: "Envios %", n: true, r: l => pct(l.envios_pct, 2) },
+      { k: "saves_pct", t: "Saves %", n: true, r: l => pct(l.saves_pct, 2) },
+      { k: "online_pct", t: "Online (% do pico)", n: true, r: l => pct(l.online_pct, 0) },
+    ];
+    const tf = tabelaOrdenavel(colsF, H.por_faixa, "t-faixas");
+    const rho = H.correlacao.rho;
+    const forca = rho == null ? "sem dado" : Math.abs(rho) < 0.1 ? "nenhuma" : Math.abs(rho) < 0.3 ? "fraca" : Math.abs(rho) < 0.5 ? "moderada" : "forte";
+    casca("metricas", cabeca("Métricas", "Quando postar: a atividade dos seguidores hora a hora contra o desempenho de cada peça no horário em que saiu.") + subMetricas("horarios") + `
+      <div class="kpis">
+        <div class="bloco kpi"><b>${O.pico ? `${O.pico.dia} ${O.pico.hora}h` : "—"}</b><span>pico de seguidores online${O.pico ? ` (${num(O.pico.seguidores)})` : ""}</span></div>
+        <div class="bloco kpi"><b>${O.vale ? `${O.vale.dia} ${O.vale.hora}h` : "—"}</b><span>menor atividade${O.vale ? ` (${num(O.vale.seguidores)})` : ""}</span></div>
+        <div class="bloco kpi"><b>${num(H.pecas)}</b><span>peças analisadas${H.de ? `, ${dataCurta(H.de)}/${H.de.slice(2, 4)} a ${dataCurta(H.ate)}/${H.ate.slice(2, 4)}` : ""}</span></div>
+        <div class="bloco kpi"><b>${rho == null ? "—" : num(rho, 2)}</b><span>correlação online × alcance: ${forca} (n ${num(H.correlacao.n)})</span></div>
+      </div>
+      ${H.leitura ? `<div class="bloco mt md">${md(H.leitura)}</div>` : ""}
+      <div class="bloco mt"><h2>Onde há mais seguidores online, e como suas peças foram nessas faixas</h2>
+        ${H.janelas.length ? `<div class="tabela-wrap"><table class="t"><thead><tr><th>Dia</th><th>Faixa</th><th class="n">Online (% do pico)</th><th class="n">Alcance da faixa × vizinhas</th><th class="n">Suas peças nesse dia e faixa</th></tr></thead><tbody>
+          ${H.janelas.map(j => `<tr><td><b>${j.dia}</b></td><td>${fx(j.faixa)}</td><td class="n">${pct(j.online_pct, 0)}</td><td class="n">${ind(j.ind_alcance_faixa)} <span class="muted">(n ${num(j.n_faixa)})</span></td><td class="n">${num(j.pecas_no_dia_e_faixa)}</td></tr>`).join("")}
+        </tbody></table></div>` : `<div class="vazio">Sem seguidores online coletados ainda.</div>`}</div>
+      <div class="bloco mt"><h2>Seguidores online por dia e hora</h2><div id="gh1"></div>
+        <p class="small muted">Média de ${num(O.dias)} dias (${O.de ? dataCurta(O.de) : "—"} a ${O.ate ? dataCurta(O.ate) : "—"}), hora de Brasília. A Meta guarda só 30 dias; a série cresce com a coleta diária. Tom mais escuro = mais gente online; o número marca as horas com 95% do pico ou mais.</p></div>
+      <div class="bloco mt"><h2>Desempenho das peças por dia e faixa</h2><div id="gh2"></div>
+        <p class="small muted">Mediana do alcance de cada peça dividido pelo das 10 vizinhas do mesmo formato (1,0× = igual às vizinhas): azul acima, laranja abaixo. Número na célula = peças. Célula apagada tem menos de 3 peças.</p></div>
+      <div class="grade g2 mt">
+        <div class="bloco"><h2>Alcance × vizinhas por faixa de horário</h2><div id="gh3"></div></div>
+        <div class="bloco"><h2>Alcance × vizinhas por dia da semana</h2><div id="gh4"></div></div>
+      </div>
+      <div class="bloco mt"><h2>Por formato</h2>
+        <div class="tabela-wrap"><table class="t"><thead><tr><th>Formato</th><th class="n">Peças</th><th class="n">Alcance mediano</th><th>Faixa com melhor alcance relativo (${H.melhor_min}+ peças)</th></tr></thead><tbody>
+        ${H.formatos.map(f => `<tr><td>${esc(f.tipo)}</td><td class="n">${num(f.n)}</td><td class="n">${num(f.alcance_mediano)}</td><td>${f.melhor ? `${fx(f.melhor)} · ${ind(f.melhor_ind)} <span class="muted">(n ${num(f.melhor_n)})</span>` : '<span class="muted">amostra pequena em todas as faixas</span>'}</td></tr>`).join("")}
+        </tbody></table></div></div>
+      <div class="mt"><div class="bloco-cab"><h2>Todas as faixas</h2><span class="small muted">peças com ${H.idade_min_d}+ dias; menos de ${H.amostra_min} é amostra pequena</span></div>${tf.html}</div>
+      <p class="small muted mt">Correlação, não causa: o horário das peças antigas é comparado com a atividade dos últimos 30 dias, e formato, tema e gancho pesam mais que a hora. Fonte: ferramentas/horarios.py.</p>`);
+    tf.ligar();
+    Graf.calor($("#gh1"), { linhas: H.dias_semana, colunas: horas, valores: O.grade, passoColuna: 3,
+      rotulo: (i, j) => O.pct[i][j] >= 95 ? O.pct[i][j] : "",
+      dica: (i, j) => `<b>${H.dias_semana[i]} ${horas[j]}h</b><div class="l">${num(O.grade[i][j])} online · ${pct(O.pct[i][j], 0)} do pico</div>` });
+    const G = H.grade_desempenho;
+    Graf.calor($("#gh2"), { linhas: H.dias_semana, colunas: H.faixas.map(f => f.slice(0, 2)), valores: G.map(d => d.map(c => c.ind)), centro: 1,
+      rotulo: (i, j) => G[i][j].n ? G[i][j].n : "", apagar: (i, j) => G[i][j].n < 3,
+      dica: (i, j) => `<b>${H.dias_semana[i]} ${fx(H.faixas[j])}</b><div class="l">${num(G[i][j].n)} peças · alcance ${ind(G[i][j].ind)} das vizinhas</div>` });
+    Graf.barras($("#gh3"), { itens: H.por_faixa.filter(f => f.n).map(f => ({ rotulo: `${fx(f.faixa)} (${f.n})`, valor: f.ind_alcance, cor: f.amostra_pequena ? "var(--border)" : (f.ind_alcance >= 1 ? "var(--s1)" : "var(--s2)") })), formato: ind });
+    Graf.barras($("#gh4"), { itens: H.por_dia.map(f => ({ rotulo: `${f.dia} (${f.n})`, valor: f.ind_alcance, cor: f.amostra_pequena ? "var(--border)" : (f.ind_alcance >= 1 ? "var(--s1)" : "var(--s2)") })), formato: ind });
   }
 
   // ------------------------------------------------------------------ decisões
@@ -591,7 +720,7 @@
       const vistas = { "": visao, quadro, lista, metricas, decisoes, docs, dados, mais };
       if (a === "card") detalhe(arg);
       else if (a === "doc") doc(arg);
-      else (vistas[a] || visao)();
+      else (vistas[a] || visao)(arg);
     } catch (e) { console.error(e); app.innerHTML = `<div class="bloco">Erro ao desenhar: ${esc(e.message)}</div>`; }
   }
   function tema() {

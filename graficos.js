@@ -151,5 +151,49 @@
       </div>`).join("");
   }
 
-  window.Graf = { linha, divergente, barras, num, dataCurta };
+  // Mapa de calor em grade (linhas × colunas). Sequencial: um tom, claro → escuro pela intensidade.
+  // Com `centro`, divergente: abaixo do centro um tom, acima outro, cinza no centro. Célula vazia fica tracejada.
+  // valores[i][j] = número ou null; dica(i, j) devolve o HTML da dica; rotulo(i, j) o texto dentro da célula.
+  function calor(box, { linhas, colunas, valores, dica: textoDica, rotulo = () => "", centro = null, apagar = () => false,
+    cor = "var(--s1)", corBaixo = "var(--s2)", passoColuna = 1 }) {
+    box.classList.add("graf");
+    const vals = valores.flat().filter(v => v != null);
+    if (!vals.length) { box.innerHTML = '<div class="vazio">Sem dados ainda.</div>'; return; }
+    const max = Math.max(...vals), min = Math.min(...vals);
+    const fundo = (v, i, j) => {
+      if (v == null) return "transparent";
+      let p, c = cor;
+      if (centro == null) p = max === min ? 60 : 12 + 88 * (v - min) / (max - min);
+      else {
+        const lado = v >= centro ? Math.max(max - centro, 1e-9) : Math.max(centro - min, 1e-9);
+        p = Math.min(100, 8 + 82 * Math.abs(v - centro) / lado); c = v >= centro ? cor : corBaixo;
+      }
+      if (apagar(i, j)) p = p * 0.35;
+      return `color-mix(in srgb, ${c} ${p.toFixed(0)}%, var(--surface-2))`;
+    };
+    const tinta = (v, i, j) => {
+      if (v == null) return "var(--text-2)";
+      const p = centro == null ? (max === min ? 0.6 : (v - min) / (max - min)) : Math.abs(v - centro) / Math.max(max - centro, centro - min, 1e-9);
+      return p > 0.6 && !apagar(i, j) ? "#fff" : "var(--text)";
+    };
+    const cab = colunas.map((c, j) => `<span class="calor-c">${j % passoColuna ? "" : c}</span>`).join("");
+    box.innerHTML = `<div class="calor" style="grid-template-columns:auto repeat(${colunas.length},minmax(0,1fr))">
+      <span></span>${cab}
+      ${linhas.map((l, i) => `<span class="calor-l">${l}</span>` + colunas.map((_, j) => {
+        const v = valores[i][j];
+        return `<span class="calor-x${v == null ? " vazio-x" : ""}" data-i="${i}" data-j="${j}" style="background:${fundo(v, i, j)};color:${tinta(v, i, j)}">${rotulo(i, j)}</span>`;
+      }).join("")).join("")}</div>`;
+    const grade = box.querySelector(".calor");
+    const mover = (ev) => {
+      const alvo = (ev.touches ? document.elementFromPoint(ev.touches[0].clientX, ev.touches[0].clientY) : ev.target);
+      const x = alvo && alvo.closest && alvo.closest(".calor-x");
+      if (!x) { esconder(box); return; }
+      const rb = box.getBoundingClientRect(), rx = x.getBoundingClientRect();
+      dica(box, textoDica(+x.dataset.i, +x.dataset.j), rx.left - rb.left + rx.width / 2, rx.top - rb.top);
+    };
+    grade.addEventListener("mousemove", mover); grade.addEventListener("touchstart", mover, { passive: true });
+    grade.addEventListener("mouseleave", () => esconder(box)); grade.addEventListener("touchend", () => esconder(box));
+  }
+
+  window.Graf = { linha, divergente, barras, calor, num, dataCurta };
 })();

@@ -311,3 +311,15 @@ table.t a { text-decoration: none; font-weight: 600; }
   .so-navegador { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* mapa de calor (graficos.js, calor) e subseções de Métricas */
+.calor { display: grid; gap: 2px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.calor-c { text-align: center; color: var(--text-2); font-size: 10.5px; white-space: nowrap; overflow: visible; }
+.calor-l { color: var(--text-2); padding-right: 6px; display: flex; align-items: center; }
+.calor-x { min-height: 26px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 600; cursor: default; }
+.calor-x.vazio-x { border: 1px dashed var(--border); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.kpi b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.kpi span { font-size: 12.5px; color: var(--text-2); }
+.seg a { padding: 8px 13px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--text-2); white-space: nowrap; text-decoration: none; }
+.seg a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
