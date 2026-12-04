@@ -603,6 +603,15 @@
         <div class="bloco"><h2>Alcance × vizinhas por faixa de horário</h2><div id="gh3"></div></div>
         <div class="bloco"><h2>Alcance × vizinhas por dia da semana</h2><div id="gh4"></div></div>
       </div>
+      ${H.conta && H.conta.dias ? `<div class="grade g2 mt">
+        <div class="bloco"><h2>Views da conta por dia da semana</h2><div id="gh5"></div>
+          <p class="small muted">Views do dia ÷ mediana da própria semana, Stories incluídos (1,0× = um dia típico da semana; entre parênteses, dias). O índice tira a mudança de patamar da conta no ano, que a mediana bruta mistura com o dia. ${dataCurta(H.conta.de)}/${H.conta.de.slice(2, 4)} a ${dataCurta(H.conta.ate)}/${H.conta.ate.slice(2, 4)}${H.conta.descartados ? `; ${H.conta.descartados} dias quebrados da Meta ficaram fora` : ""}.</p></div>
+        <div class="bloco"><h2>Dias com post × sem post</h2>
+          <div class="tabela-wrap"><table class="t"><thead><tr><th></th><th class="n">Dias</th><th class="n">Views × semana</th><th class="n">Interações × semana</th></tr></thead><tbody>
+            ${[["Com post no feed", H.conta.com_post], ["Sem post no feed", H.conta.sem_post]].map(([r, g]) => `<tr><td>${r}</td><td class="n">${num(g.n)}</td><td class="n"><b>${ind(g.ind_views)}</b> <span class="muted">(${num(g.views)})</span></td><td class="n"><b>${ind(g.ind_interacoes)}</b> <span class="muted">(${num(g.interacoes)})</span></td></tr>`).join("")}
+          </tbody></table></div>
+          <p class="small muted">Dia da publicação em Brasília. As peças continuam somando nos dias seguintes, então "sem post" ainda leva o efeito do post da véspera.</p></div>
+      </div>` : ""}
       <div class="bloco mt"><h2>Por formato</h2>
         <div class="tabela-wrap"><table class="t"><thead><tr><th>Formato</th><th class="n">Peças</th><th class="n">Alcance mediano</th><th>Faixa com melhor alcance relativo (${H.melhor_min}+ peças)</th></tr></thead><tbody>
         ${H.formatos.map(f => `<tr><td>${esc(f.tipo)}</td><td class="n">${num(f.n)}</td><td class="n">${num(f.alcance_mediano)}</td><td>${f.melhor ? `${fx(f.melhor)} · ${ind(f.melhor_ind)} <span class="muted">(n ${num(f.melhor_n)})</span>` : '<span class="muted">amostra pequena em todas as faixas</span>'}</td></tr>`).join("")}
@@ -619,6 +628,7 @@
       dica: (i, j) => `<b>${H.dias_semana[i]} ${fx(H.faixas[j])}</b><div class="l">${num(G[i][j].n)} peças · alcance ${ind(G[i][j].ind)} das vizinhas</div>` });
     Graf.barras($("#gh3"), { itens: H.por_faixa.filter(f => f.n).map(f => ({ rotulo: `${fx(f.faixa)} (${f.n})`, valor: f.ind_alcance, cor: f.amostra_pequena ? "var(--border)" : (f.ind_alcance >= 1 ? "var(--s1)" : "var(--s2)") })), formato: ind });
     Graf.barras($("#gh4"), { itens: H.por_dia.map(f => ({ rotulo: `${f.dia} (${f.n})`, valor: f.ind_alcance, cor: f.amostra_pequena ? "var(--border)" : (f.ind_alcance >= 1 ? "var(--s1)" : "var(--s2)") })), formato: ind });
+    if (H.conta && H.conta.dias) Graf.barras($("#gh5"), { itens: H.conta.por_dia.map(f => ({ rotulo: `${f.dia} (${f.n})`, valor: f.ind_views, extra: `${num(f.views)} views brutas · interações ${ind(f.ind_interacoes)}` })), formato: ind });
   }
 
   // ------------------------------------------------------------------ decisões
