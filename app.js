@@ -387,7 +387,7 @@
               ${campo("No ar", c.publicado_em ? new Date(c.publicado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: c.publicado_em.length > 10 ? "short" : undefined }) : "")}
               ${c.leituras && c.leituras.d1 ? campo("Leituras", `D+1 ${dataCurta(c.leituras.d1)} · D+7 ${dataCurta(c.leituras.d7)}`) : ""}
               ${campo("Na pauta", (c.agenda || []).map(a => `${esc(a.dia)} <span class="muted small">(${esc(a.onde)})</span>`).join("<br>"))}
-              ${campo("Hipóteses", (c.hipoteses || []).map(h => `<span class="mono">${esc(h)}</span>`).join("<br>"))}
+              ${campo("Aposta ou hipótese", (c.hipoteses || []).map(h => `<span class="mono">${esc(h)}</span>`).join("<br>"))}
               ${campo("Links", (c.links || []).map(l => `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(l.replace(/^https:\/\/(www\.)?/, ""))}</a>`).join("<br>"))}
             </dl></div>
           ${passo || decs.length || (c.pedidos || []).length ? `<div class="bloco"><h2>Próximo passo</h2>
